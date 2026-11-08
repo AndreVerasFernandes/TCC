@@ -1,0 +1,32 @@
+# ─── Backend / API ───────────────────────────────────────────────────
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic>=2.12.5
+python-dotenv==1.0.1
+python-multipart==0.0.12
+
+# ─── Banco de dados (Supabase — PostgREST) ───────────────────────────
+supabase==2.11.0
+
+# ─── Verificação de JWT (Supabase Auth) ──────────────────────────────
+#python-jose[cryptography]==3.3.0
+
+# ─── Armazenamento Cloudflare R2 (S3-compatível) ─────────────────────
+boto3==1.35.81
+
+# ─── Pré-processamento de imagens ────────────────────────────────────
+opencv-python-headless==4.10.0.84
+
+# ─── LLM multimodal (Google Gemini — Interactions API) ─────────────────────
+google-genai>=2.30.1
+
+# ─── Testes ────────────────────────────────────────────────────────────────
+pytest>=8.0
+httpx>=0.27
+
+torch>=2.0
+torchvision>=0.15
+numpy>=1.24
+Pillow>=9.0
+opencv-python-headless>=4.8
+matplotlib>=3.7
