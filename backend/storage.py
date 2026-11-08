@@ -87,3 +87,33 @@ def gerar_url_temporaria(object_key: str, expira_segundos: int = 3600) -> str:
         return url
     except ClientError as e:
         raise RuntimeError(f"Erro ao gerar URL temporária: {e}") from e
+
+
+def upload_imagem_analise(
+    conteudo: bytes,
+    analise_id: str,
+    mime_type: str,
+) -> dict:
+    """Faz upload da imagem associada a uma análise de prato."""
+    extensao = mime_type.split("/", 1)[-1].replace("jpeg", "jpg")
+    object_key = f"analises_prato/{analise_id}.{extensao}"
+    s3 = _criar_cliente_s3()
+    s3.put_object(
+        Bucket=R2_BUCKET,
+        Key=object_key,
+        Body=conteudo,
+        ContentType=mime_type,
+    )
+    return {
+        "r2_bucket": R2_BUCKET,
+        "r2_object_key": object_key,
+        "tamanho_bytes": len(conteudo),
+        "hash_sha256": hashlib.sha256(conteudo).hexdigest(),
+        "formato": mime_type,
+    }
+
+
+def remover_objeto(object_key: str) -> None:
+    """Remove um objeto do R2, usado na compensação de falhas de persistência."""
+    s3 = _criar_cliente_s3()
+    s3.delete_object(Bucket=R2_BUCKET, Key=object_key)

@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from backend.api import (
     rotas_dispositivo,
     rotas_imagem,
+    rotas_analise_prato,
     rotas_paciente,
     rotas_refeicao,
     rotas_resultado,
@@ -29,6 +30,7 @@ app.include_router(rotas_refeicao.router, prefix="/refeicoes", tags=["Refeiçõe
 app.include_router(rotas_imagem.router, prefix="/imagens", tags=["Imagens"])
 app.include_router(rotas_resultado.router, prefix="/resultados", tags=["Resultados"])
 app.include_router(rotas_dispositivo.router, prefix="/dispositivos", tags=["Dispositivos IoT"])
+app.include_router(rotas_analise_prato.router, prefix="/analises-prato", tags=["Análise de prato"])
 
 
 @app.get("/", tags=["Saúde"])
