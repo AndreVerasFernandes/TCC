@@ -121,3 +121,68 @@ class AnalisePratoResposta(BaseModel):
     tempo_processamento_ms: int
     r2_object_key: str
     criado_em: datetime
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# 3. CONTRATO DA ANÁLISE COMPARATIVA (entrega × devolução × dieta)
+# ═════════════════════════════════════════════════════════════════════════════
+
+class ItemComparativoLLM(ItemAlimentarLLM):
+    """Alimento SERVIDO (foto da entrega), com grupo da dieta e quanto sobrou."""
+
+    grupo: str = Field(
+        ...,
+        description="Grupo da dieta prescrita ao qual o alimento pertence: use EXATAMENTE um dos "
+                    "nomes listados no prompt, ou 'Fora da prescrição'.",
+    )
+    percentual_restante: float = Field(
+        ..., ge=0, le=100,
+        description="Quanto deste alimento SOBROU na foto da devolução, em % do que foi servido "
+                    "(0 = comeu tudo; 100 = não tocou).",
+    )
+
+
+class AlimentoRestritoLLM(BaseModel):
+    """Alimento servido que conflita com alergia, modificação ou proibição do paciente."""
+
+    nome: str = Field(..., description="Alimento identificado no prato.")
+    restricao: str = Field(..., description="Restrição violada. Ex.: 'Alergia: Ovo', 'Sem lactose'.")
+
+
+class AnaliseComparativaLLM(BaseModel):
+    """Resposta estruturada da análise comparativa."""
+
+    itens: list[ItemComparativoLLM] = Field(
+        ..., description="Alimentos visíveis na foto da ENTREGA. Lista vazia se não houver comida.",
+    )
+    soma_pesos_g: float = Field(
+        ..., ge=0, description="Soma de peso_estimado_g. Deve ser igual ao peso da entrega.",
+    )
+    soma_sobras_g: float = Field(
+        ..., ge=0,
+        description="Soma de peso_estimado_g × percentual_restante / 100. Deve ficar próxima do peso da devolução.",
+    )
+    alimentos_restritos: list[AlimentoRestritoLLM] = Field(
+        ..., description="Alimentos que conflitam com as restrições do paciente. Lista vazia se nenhum.",
+    )
+    itens_nao_alimentares: list["ItemNaoAlimentarLLM"] = Field(
+        ...,
+        description="Contagem de objetos que não são comida em CADA foto (guardanapos, copos, talheres...). "
+                    "Lista vazia se não houver nenhum.",
+    )
+    observacoes: str = Field(..., description="Incertezas relevantes da análise. Pode ser vazio.")
+
+
+class ItemNaoAlimentarLLM(BaseModel):
+    """Objeto que NÃO é comida visível no prato (guardanapo, copo, talher...)."""
+
+    foto: str = Field(..., description="Em qual foto o objeto aparece: 'saida' ou 'retorno'.")
+    tipo: str = Field(
+        ...,
+        description="Um destes: guardanapo, copo_descartavel, talher_descartavel, sache, "
+                    "pote_descartavel, tampa, embalagem, outro.",
+    )
+    quantidade: int = Field(..., ge=0, le=50, description="Quantos objetos deste tipo aparecem nesta foto.")
+
+
+AnaliseComparativaLLM.model_rebuild()

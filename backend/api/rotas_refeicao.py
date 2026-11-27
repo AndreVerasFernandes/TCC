@@ -164,3 +164,22 @@ def remover_refeicao(refeicao_id: UUID, db: Client = Depends(get_supabase)):
     )
     if not resultado.data:
         raise HTTPException(status_code=404, detail="Refeição não encontrada.")
+
+
+@router.post("/{refeicao_id}/analisar", summary="(Re)analisar refeição: entrega × devolução × dieta")
+def analisar(refeicao_id: UUID, db: Client = Depends(get_supabase)):
+    """
+    Roda a análise comparativa de forma síncrona (útil para reprocessar uma
+    refeição com status 'erro' ou testar o prompt). A refeição precisa ter as
+    fotos 'pre' e 'pos' com peso.
+    """
+    from backend.api.rotas_analise_prato import _para_http
+    from backend.llm.excecoes import ErroAnalisePrato
+    from backend.servicos.analise_refeicao import ErroRefeicaoIncompleta, analisar_refeicao
+
+    try:
+        return analisar_refeicao(db, str(refeicao_id))
+    except ErroRefeicaoIncompleta as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=e.mensagem) from e
+    except ErroAnalisePrato as e:
+        raise _para_http(e) from e

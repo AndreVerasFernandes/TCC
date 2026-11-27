@@ -210,3 +210,83 @@ class ResultadoResposta(BaseModel):
     tempo_processamento_ms: int | None
     analisado_em: datetime
     criado_em: datetime
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# PRESCRIÇÃO DIETÉTICA
+# ═══════════════════════════════════════════════════════════════════════
+
+_TIPO_REFEICAO = r"^(cafe_da_manha|lanche_manha|almoco|lanche_tarde|jantar|ceia)$"
+
+
+class AjustePorcao(BaseModel):
+    """Porção diferente do padrão da dieta para um grupo de uma refeição."""
+    tipo_refeicao: str = Field(..., pattern=_TIPO_REFEICAO)
+    grupo: str = Field(..., max_length=80, description="Nome do grupo, igual ao de porcao_padrao")
+    quantidade: float = Field(..., ge=0, le=3000, description="Quantidade em g ou ml (unidade do grupo)")
+
+
+class PrescricaoCriar(BaseModel):
+    """
+    Prescrição feita pela nutricionista. Identifica o paciente pelo código
+    interno (o mesmo do QR code da bandeja); se ele não existir, é cadastrado.
+    """
+    codigo_interno: str = Field(..., max_length=50)
+    nome: str = Field(..., max_length=200)
+    data_nascimento: date | None = None
+    sexo: str | None = Field(None, pattern=r"^[MFO]$")
+    leito: str | None = Field(None, max_length=50)
+
+    vigente_desde: date | None = Field(None, description="Default: hoje")
+    situacao: str = Field("liberada", pattern=r"^(liberada|jejum|suspensa|alta)$")
+    dieta_padrao_id: UUID | None = Field(None, description="Obrigatória quando a situação é 'liberada'")
+    via: str | None = Field(None, max_length=40)
+    modificacoes: list[str] = Field(default_factory=list)
+    alergias: list[str] = Field(default_factory=list)
+    alimentos_proibidos: str | None = None
+    refeicoes_suspensas: list[str] = Field(default_factory=list)
+    ajustes_porcao: list[AjustePorcao] = Field(default_factory=list)
+    suplementos: str | None = None
+    meta_kcal: int | None = Field(None, ge=0, le=6000)
+    meta_proteina_g: int | None = Field(None, ge=0, le=400)
+    observacoes: str | None = None
+    nutricionista: str | None = Field(None, max_length=200)
+
+
+class PrescricaoResposta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    paciente_id: UUID
+    vigente_desde: date
+    situacao: str
+    dieta_padrao_id: UUID | None
+    via: str | None
+    modificacoes: list[str]
+    alergias: list[str]
+    alimentos_proibidos: str | None
+    refeicoes_suspensas: list[str]
+    ajustes_porcao: list[dict[str, Any]]
+    suplementos: str | None
+    meta_kcal: int | None
+    meta_proteina_g: int | None
+    observacoes: str | None
+    nutricionista: str | None
+    criado_em: datetime
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# CAPTURA (Raspberry Pi)
+# ═══════════════════════════════════════════════════════════════════════
+
+class CapturaResposta(BaseModel):
+    """Resposta devolvida ao Raspberry após cada foto + pesagem."""
+    refeicao_id: UUID
+    paciente: str
+    leito: str | None
+    tipo_refeicao: str
+    momento: str = Field(..., description="'pre' (saída da cozinha) ou 'pos' (retorno com as sobras)")
+    status_refeicao: str
+    peso_g: float
+    mensagem: str
+    avisos: list[str] = Field(default_factory=list)

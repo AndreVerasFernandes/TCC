@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prescrição Dietética</title>
+<style>
+  :root { --verde:#1b7f5f; --verde-claro:#e8f4ef; --borda:#d5dbd8; --texto:#1f2a26; --cinza:#6b7772;
+          --erro:#b3261e; --erro-claro:#fbeaea; --aviso:#8a5a00; --aviso-claro:#fff4dc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#f4f6f5; color:var(--texto); font-size:15px; }
+  header { background:var(--verde); color:#fff; padding:16px 20px; }
+  header h1 { margin:0; font-size:20px; font-weight:600; }
+  header p { margin:4px 0 0; opacity:.85; font-size:13px; }
+  main { max-width:900px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid var(--borda); border-radius:10px; padding:16px 18px; margin-bottom:14px; }
+  .card h2 { margin:0 0 12px; font-size:14px; font-weight:600; color:var(--verde); text-transform:uppercase; letter-spacing:.03em; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+  label { display:block; font-size:13px; color:var(--cinza); margin-bottom:4px; }
+  input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--borda); border-radius:7px; font:inherit; color:inherit; background:#fff; }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--verde); outline-offset:-1px; border-color:var(--verde); }
+  textarea { min-height:56px; resize:vertical; }
+  .req::after { content:" *"; color:var(--erro); }
+  .dica { font-size:13px; color:var(--cinza); margin:8px 0 0; }
+  button { font:inherit; cursor:pointer; border-radius:7px; }
+  .secundario { border:1px solid var(--verde); background:#fff; color:var(--verde); padding:8px 12px; font-size:14px; white-space:nowrap; }
+  .principal { background:var(--verde); color:#fff; border:0; padding:12px 26px; font-weight:600; font-size:15px; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chips label { display:flex; align-items:center; gap:6px; margin:0; padding:6px 10px; border:1px solid var(--borda); border-radius:20px; color:var(--texto); font-size:14px; cursor:pointer; }
+  .chips input { width:auto; margin:0; }
+  .chips label:has(input:checked) { border-color:var(--verde); background:var(--verde-claro); }
+  .chips.alergia label:has(input:checked) { border-color:var(--erro); background:var(--erro-claro); }
+  .segmentado { display:flex; border:1px solid var(--borda); border-radius:8px; overflow:hidden; }
+  .segmentado label { flex:1; margin:0; text-align:center; padding:9px 4px; cursor:pointer; color:var(--texto); font-size:14px; border-right:1px solid var(--borda); }
+  .segmentado label:last-child { border-right:0; }
+  .segmentado input { display:none; }
+  .segmentado label:has(input:checked) { background:var(--verde); color:#fff; }
+  .descricao-dieta { background:var(--verde-claro); border-radius:7px; padding:10px 12px; font-size:13px; margin-top:12px; }
+  .refeicao { border:1px solid var(--borda); border-radius:8px; margin-bottom:10px; overflow:hidden; }
+  .refeicao.suspensa .grupos { display:none; }
+  .refeicao.suspensa .refeicao-topo { background:#f1f1f1; color:var(--cinza); }
+  .refeicao-topo { display:flex; justify-content:space-between; align-items:center; padding:9px 12px; background:var(--verde-claro); }
+  .refeicao-topo strong { font-size:14px; }
+  .refeicao-topo label { display:flex; align-items:center; gap:6px; margin:0; color:var(--texto); font-size:13px; cursor:pointer; }
+  .refeicao-topo input { width:auto; }
+  .grupos { padding:6px 12px; }
+  .grupo { display:grid; grid-template-columns:1fr 96px 30px 120px; gap:8px; align-items:center; padding:5px 0; border-bottom:1px solid #f0f2f1; }
+  .grupo:last-child { border-bottom:0; }
+  .grupo .nome small { display:block; color:var(--cinza); font-size:12px; }
+  .grupo .un { font-size:13px; color:var(--cinza); }
+  .grupo .padrao { font-size:12px; color:var(--aviso); visibility:hidden; }
+  .grupo .padrao button { border:0; background:none; color:var(--aviso); text-decoration:underline; padding:0; font-size:12px; }
+  .grupo.ajustado input { border-color:var(--aviso); background:var(--aviso-claro); font-weight:600; }
+  .grupo.ajustado .padrao { visibility:visible; }
+  .rodape { display:flex; gap:12px; align-items:center; justify-content:flex-end; position:sticky; bottom:0; background:#f4f6f5; padding:12px 0; }
+  .msg { font-size:14px; } .msg.ok { color:var(--verde); } .msg.erro { color:var(--erro); }
+  .oculto { display:none !important; }
+  #qr { display:flex; gap:16px; align-items:center; }
+  #qr img { width:130px; height:130px; border:1px solid var(--borda); border-radius:8px; }
+  @media (max-width:560px) { .grupo { grid-template-columns:1fr 80px 26px; } .grupo .padrao { grid-column:1/-1; } }
+  @media print { body * { visibility:hidden; } #card-qr, #card-qr * { visibility:visible; } #card-qr { position:absolute; top:0; left:0; border:0; } #card-qr button { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prescrição Dietética — Pacientes Internados</h1>
+  <p>A dieta registrada aqui é a referência usada pela IA para comparar com o prato servido e com as sobras.</p>
+</header>
+
+<main>
+<form id="form" autocomplete="off">
+  <section class="card">
+    <h2>Paciente</h2>
+    <div class="grid">
+      <div><label class="req" for="codigo_interno">Código do paciente (QR code)</label><input id="codigo_interno" required maxlength="50"></div>
+      <div style="display:flex;align-items:flex-end"><button type="button" id="btn-carregar" class="secundario">Carregar prescrição atual</button></div>
+      <div style="grid-column:1/-1"><label class="req" for="nome">Nome completo</label><input id="nome" required></div>
+      <div><label class="req" for="leito">Leito</label><input id="leito" required></div>
+      <div><label for="data_nascimento">Data de nascimento</label><input id="data_nascimento" type="date"></div>
+      <div><label for="sexo">Sexo</label><select id="sexo"><option value="">—</option><option value="F">Feminino</option><option value="M">Masculino</option><option value="O">Outro</option></select></div>
+      <div><label for="nutricionista">Nutricionista</label><input id="nutricionista" placeholder="Nome ou e-mail"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Prescrição</h2>
+    <div class="grid">
+      <div><label class="req" for="vigente_desde">Vigente a partir de</label><input id="vigente_desde" type="date" required></div>
+      <div style="grid-column:span 2"><label class="req">Situação</label><div class="segmentado" id="situacao"></div></div>
+    </div>
+    <p class="dica">Vale a partir desta data até ser substituída por uma nova. "Jejum"/"Suspensa" para exames e procedimentos; "Alta" encerra.</p>
+  </section>
+
+  <div id="bloco-dieta">
+    <section class="card">
+      <h2>Dieta</h2>
+      <div class="grid">
+        <div><label class="req" for="dieta">Dieta padrão</label><select id="dieta"></select></div>
+        <div><label for="via">Via de alimentação</label><select id="via"></select></div>
+        <div><label for="meta_kcal">Meta calórica (kcal/dia)</label><input id="meta_kcal" type="number" min="0" max="6000"></div>
+        <div><label for="meta_proteina_g">Meta proteica (g/dia)</label><input id="meta_proteina_g" type="number" min="0" max="400"></div>
+      </div>
+      <div class="descricao-dieta" id="descricao-dieta"></div>
+      <label style="margin-top:14px">Modificações</label>
+      <div class="chips" id="modificacoes"></div>
+    </section>
+
+    <section class="card">
+      <h2>Porções por refeição</h2>
+      <p class="dica" style="margin:0 0 12px">Já vêm com o padrão da dieta. Altere só o que for diferente para este paciente; desmarque "Servir" para suspender uma refeição.</p>
+      <div id="refeicoes"></div>
+    </section>
+
+    <section class="card">
+      <h2>Suplementos</h2>
+      <input id="suplementos" placeholder="Ex.: Suplemento hiperproteico 200 ml às 10h e 16h">
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Alergias e restrições</h2>
+    <div class="chips alergia" id="alergias"></div>
+    <div class="grid" style="margin-top:10px">
+      <div><label for="alergia_outra">Outras alergias</label><input id="alergia_outra" placeholder="Separe por vírgula"></div>
+      <div style="grid-column:span 2"><label for="alimentos_proibidos">Alimentos proibidos / aversões</label><input id="alimentos_proibidos" placeholder="Ex.: não gosta de peixe; sem pimenta"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Observações</h2>
+    <textarea id="observacoes" placeholder="Cuidados específicos"></textarea>
+  </section>
+
+  <section class="card oculto" id="card-qr">
+    <h2>QR code da bandeja</h2>
+    <div id="qr"><img alt="QR code do paciente"><div><b id="qr-nome"></b><br><span id="qr-info" class="dica"></span><br><br>
+      <button type="button" class="secundario" onclick="window.print()">Imprimir etiqueta</button></div></div>
+  </section>
+
+  <div class="rodape">
+    <span class="msg" id="msg"></span>
+    <button type="submit" class="principal" id="btn-salvar">Salvar prescrição</button>
+  </div>
+</form>
+</main>
+
+<script>
+let CONFIG = null;
+const $ = id => document.getElementById(id);
+const hojeISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const br = iso => iso ? iso.split('-').reverse().join('/') : '';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ROTULO_SITUACAO = { liberada: 'Liberada', jejum: 'Jejum', suspensa: 'Suspensa', alta: 'Alta' };
+function mostrar(texto, tipo = '') { $('msg').textContent = texto; $('msg').className = 'msg ' + tipo; }
+
+async function api(caminho, opcoes = {}) {
+  const r = await fetch(caminho, { headers: { 'Content-Type': 'application/json' }, ...opcoes });
+  const corpo = r.status === 204 ? null : await r.json().catch(() => null);
+  if (!r.ok) {
+    const d = corpo?.detail;
+    const texto = Array.isArray(d) ? d.map(e => `${e.loc?.slice(-1)[0]}: ${e.msg}`).join('; ')
+                : (typeof d === 'object' ? d?.erro : d) || `Erro ${r.status}`;
+    const erro = new Error(texto); erro.status = r.status; throw erro;
+  }
+  return corpo;
+}
+
+// ---------- montagem ----------
+function montar(config) {
+  CONFIG = config;
+  $('situacao').innerHTML = config.situacoes.map((s, i) =>
+    `<label><input type="radio" name="situacao" value="${s}" ${i ? '' : 'checked'}>${ROTULO_SITUACAO[s] || s}</label>`).join('');
+  $('dieta').innerHTML = config.dietas.map(d => `<option value="${d.id}">${esc(d.nome)}</option>`).join('');
+  $('via').innerHTML = config.vias.map(v => `<option>${esc(v)}</option>`).join('');
+  $('modificacoes').innerHTML = config.modificacoes.map(m => `<label><input type="checkbox" value="${esc(m)}"> ${esc(m)}</label>`).join('');
+  $('alergias').innerHTML = config.alergias.map(m => `<label><input type="checkbox" value="${esc(m)}"> ${esc(m)}</label>`).join('');
+  document.querySelectorAll('[name=situacao]').forEach(r => r.onchange = atualizarSituacao);
+  $('dieta').onchange = () => montarRefeicoes();
+  $('vigente_desde').value = hojeISO();
+  montarRefeicoes();
+}
+
+const situacao = () => document.querySelector('[name=situacao]:checked').value;
+function atualizarSituacao() { $('bloco-dieta').classList.toggle('oculto', situacao() !== 'liberada'); }
+const dietaAtual = () => CONFIG.dietas.find(d => d.id === $('dieta').value) || {};
+
+function montarRefeicoes(ajustes = [], suspensas = []) {
+  const dieta = dietaAtual();
+  $('descricao-dieta').innerHTML = `<b>${esc(dieta.nome)}</b> — ${esc(dieta.descricao)} <span style="color:var(--cinza)">Referência: ~${esc(dieta.kcal_referencia)} kcal/dia.</span>`;
+  $('meta_kcal').placeholder = dieta.kcal_referencia || '';
+  $('refeicoes').innerHTML = CONFIG.refeicoes.map(({ tipo, rotulo }) => {
+    const grupos = (dieta.porcoes || {})[tipo] || [];
+    const susp = suspensas.includes(tipo);
+    return `<div class="refeicao ${susp ? 'suspensa' : ''}" data-tipo="${tipo}">
+      <div class="refeicao-topo"><strong>${rotulo}</strong>
+        <label><input type="checkbox" class="servir" ${susp ? '' : 'checked'}> Servir</label></div>
+      <div class="grupos">${grupos.map(g => {
+        const aj = ajustes.find(a => a.tipo_refeicao === tipo && a.grupo === g.grupo);
+        return `<div class="grupo" data-grupo="${esc(g.grupo)}" data-padrao="${g.quantidade}">
+          <div class="nome">${esc(g.grupo)}<small>${esc(g.exemplos)}</small></div>
+          <input type="number" class="qtd" min="0" max="3000" value="${aj ? aj.quantidade : g.quantidade}">
+          <span class="un">${g.unidade}</span>
+          <span class="padrao">padrão ${g.quantidade} ${g.unidade} · <button type="button">voltar</button></span>
+        </div>`; }).join('') || '<div class="dica">Sem porções cadastradas.</div>'}</div></div>`;
+  }).join('');
+  document.querySelectorAll('.refeicao').forEach(r =>
+    r.querySelector('.servir').onchange = e => r.classList.toggle('suspensa', !e.target.checked));
+  document.querySelectorAll('.grupo').forEach(g => {
+    const inp = g.querySelector('.qtd');
+    const marcar = () => g.classList.toggle('ajustado', Number(inp.value) !== Number(g.dataset.padrao));
+    inp.oninput = marcar; marcar();
+    g.querySelector('.padrao button').onclick = () => { inp.value = g.dataset.padrao; marcar(); };
+  });
+}
+
+// ---------- coletar / preencher ----------
+function coletar() {
+  const v = id => $(id).value.trim();
+  const marcados = id => [...document.querySelectorAll(`#${id} input:checked`)].map(c => c.value);
+  const alergias = [...marcados('alergias'), ...v('alergia_outra').split(',').map(s => s.trim()).filter(Boolean)];
+  const ajustes_porcao = [], refeicoes_suspensas = [];
+  document.querySelectorAll('.refeicao').forEach(r => {
+    if (!r.querySelector('.servir').checked) refeicoes_suspensas.push(r.dataset.tipo);
+    r.querySelectorAll('.grupo.ajustado').forEach(g => ajustes_porcao.push({
+      tipo_refeicao: r.dataset.tipo, grupo: g.dataset.grupo, quantidade: Number(g.querySelector('.qtd').value) || 0 }));
+  });
+  const num = id => v(id) ? Number(v(id)) : null;
+  return {
+    codigo_interno: v('codigo_interno'), nome: v('nome'), leito: v('leito') || null,
+    data_nascimento: v('data_nascimento') || null, sexo: v('sexo') || null,
+    vigente_desde: v('vigente_desde'), situacao: situacao(),
+    dieta_padrao_id: situacao() === 'liberada' ? v('dieta') : null, via: v('via') || null,
+    modificacoes: marcados('modificacoes'), alergias,
+    alimentos_proibidos: v('alimentos_proibidos') || null,
+    refeicoes_suspensas, ajustes_porcao, suplementos: v('suplementos') || null,
+    meta_kcal: num('meta_kcal'), meta_proteina_g: num('meta_proteina_g'),
+    observacoes: v('observacoes') || null, nutricionista: v('nutricionista') || null,
+  };
+}
+
+function preencher(paciente, p) {
+  $('nome').value = paciente.nome || ''; $('leito').value = paciente.leito || '';
+  $('data_nascimento').value = paciente.data_nascimento || ''; $('sexo').value = paciente.sexo || '';
+  if (!p) return;
+  ['meta_kcal', 'meta_proteina_g', 'alimentos_proibidos', 'suplementos', 'observacoes'].forEach(id => $(id).value = p[id] ?? '');
+  if (p.dieta_padrao_id) $('dieta').value = p.dieta_padrao_id;
+  if (p.via) $('via').value = p.via;
+  const sit = p.situacao === 'alta' ? 'liberada' : p.situacao;
+  document.querySelector(`[name=situacao][value="${sit}"]`).checked = true;
+  document.querySelectorAll('#modificacoes input').forEach(c => c.checked = (p.modificacoes || []).includes(c.value));
+  document.querySelectorAll('#alergias input').forEach(c => c.checked = (p.alergias || []).includes(c.value));
+  $('alergia_outra').value = (p.alergias || []).filter(a => !CONFIG.alergias.includes(a)).join(', ');
+  montarRefeicoes(p.ajustes_porcao || [], p.refeicoes_suspensas || []);
+  atualizarSituacao();
+  $('vigente_desde').value = hojeISO();
+}
+
+function mostrarQR(codigo, nome, leito) {
+  $('card-qr').classList.remove('oculto');
+  $('card-qr').querySelector('img').src = `/pacientes/codigo/${encodeURIComponent(codigo)}/qrcode`;
+  $('qr-nome').textContent = nome;
+  $('qr-info').textContent = `Código ${codigo}${leito ? ' · Leito ' + leito : ''}`;
+}
+
+// ---------- ações ----------
+$('btn-carregar').onclick = async () => {
+  const codigo = $('codigo_interno').value.trim();
+  if (!codigo) return mostrar('Digite o código do paciente.', 'erro');
+  mostrar('Buscando…');
+  try {
+    const { paciente, prescricao } = await api(`/prescricoes/vigente?codigo_interno=${encodeURIComponent(codigo)}`);
+    preencher(paciente, prescricao);
+    mostrarQR(codigo, paciente.nome, paciente.leito);
+    mostrar(prescricao ? `Prescrição de ${br(prescricao.vigente_desde)} carregada (${ROTULO_SITUACAO[prescricao.situacao]}). Altere o que mudou e salve.`
+                       : 'Paciente sem prescrição. Preencha a dieta.', 'ok');
+  } catch (e) { mostrar(e.status === 404 ? 'Paciente novo: preencha os dados.' : 'Erro: ' + e.message, e.status === 404 ? '' : 'erro'); }
+};
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const d = coletar();
+  if (d.situacao === 'liberada' && d.refeicoes_suspensas.length === CONFIG.refeicoes.length)
+    return mostrar('Todas as refeições estão suspensas: use a situação "Jejum".', 'erro');
+  $('btn-salvar').disabled = true; mostrar('Salvando…');
+  try {
+    const p = await api('/prescricoes/', { method: 'POST', body: JSON.stringify(d) });
+    mostrar(`Prescrição salva — vigente a partir de ${br(p.vigente_desde)}.`, 'ok');
+    mostrarQR(d.codigo_interno, d.nome, d.leito);
+  } catch (err) { mostrar('Erro ao salvar: ' + err.message, 'erro'); }
+  $('btn-salvar').disabled = false;
+};
+
+api('/prescricoes/configuracao').then(montar).catch(e => mostrar('Erro ao carregar a configuração: ' + e.message, 'erro'));
+</script>
+</body>
+</html>

@@ -194,3 +194,24 @@ def historico_paciente(
         .execute()
     )
     return resultado.data
+
+
+@router.get("/codigo/{codigo_interno}/qrcode", summary="QR code da bandeja do paciente (PNG)")
+def qrcode_paciente(codigo_interno: str, db: Client = Depends(get_supabase)):
+    """
+    Gera o QR code com o código interno do paciente, para imprimir e colar na
+    bandeja. É o mesmo valor que o Raspberry envia em POST /capturas.
+    """
+    import io
+
+    import qrcode
+    from fastapi.responses import StreamingResponse
+
+    resp = db.table("paciente").select("id").eq("codigo_interno", codigo_interno).execute()
+    if not resp.data:
+        raise HTTPException(status_code=404, detail="Paciente não encontrado.")
+    imagem = qrcode.make(codigo_interno, box_size=10, border=2)
+    buffer = io.BytesIO()
+    imagem.save(buffer, format="PNG")
+    buffer.seek(0)
+    return StreamingResponse(buffer, media_type="image/png")

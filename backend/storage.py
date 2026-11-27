@@ -117,3 +117,10 @@ def remover_objeto(object_key: str) -> None:
     """Remove um objeto do R2, usado na compensação de falhas de persistência."""
     s3 = _criar_cliente_s3()
     s3.delete_object(Bucket=R2_BUCKET, Key=object_key)
+
+
+def baixar_objeto(object_key: str) -> bytes:
+    """Baixa o conteúdo de um objeto do R2 (usado para enviar as fotos à IA)."""
+    s3 = _criar_cliente_s3()
+    resposta = s3.get_object(Bucket=R2_BUCKET, Key=object_key)
+    return resposta["Body"].read()

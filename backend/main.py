@@ -3,13 +3,18 @@ Ponto de entrada da aplicação FastAPI.
 Para rodar: uvicorn backend.main:app --reload
 """
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 
 from backend.api import (
+    rotas_captura,
     rotas_dispositivo,
     rotas_imagem,
     rotas_analise_prato,
     rotas_paciente,
+    rotas_prescricao,
     rotas_refeicao,
     rotas_resultado,
 )
@@ -31,6 +36,16 @@ app.include_router(rotas_imagem.router, prefix="/imagens", tags=["Imagens"])
 app.include_router(rotas_resultado.router, prefix="/resultados", tags=["Resultados"])
 app.include_router(rotas_dispositivo.router, prefix="/dispositivos", tags=["Dispositivos IoT"])
 app.include_router(rotas_analise_prato.router, prefix="/analises-prato", tags=["Análise de prato"])
+app.include_router(rotas_prescricao.router, prefix="/prescricoes", tags=["Prescrição dietética"])
+app.include_router(rotas_captura.router, prefix="/capturas", tags=["Captura (Raspberry Pi)"])
+
+PAGINA_NUTRICIONISTA = Path(__file__).parent / "static" / "nutricionista.html"
+
+
+@app.get("/nutricionista", include_in_schema=False)
+def pagina_nutricionista():
+    """Página da nutricionista para registrar prescrições (usa as rotas /prescricoes)."""
+    return FileResponse(PAGINA_NUTRICIONISTA)
 
 
 @app.get("/", tags=["Saúde"])

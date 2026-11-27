@@ -1,0 +1,21 @@
+# Inicia a captura automaticamente quando o Raspberry liga.
+# Instalação (ajuste o caminho se a pasta for outra):
+#   sudo cp tcc-captura.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now tcc-captura
+# Ver as mensagens:  journalctl -u tcc-captura -f
+[Unit]
+Description=TCC - Captura de pratos (balança + câmera + QR code)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=tcc
+WorkingDirectory=/home/tcc/raspberry
+EnvironmentFile=/home/tcc/raspberry/pi.env
+ExecStart=/usr/bin/python3 -u /home/tcc/raspberry/fluxoComEnvioPI.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

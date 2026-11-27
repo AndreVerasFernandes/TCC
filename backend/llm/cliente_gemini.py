@@ -16,7 +16,8 @@ from pydantic import ValidationError
 from backend.config import GEMINI_API_KEY, GEMINI_MODELO
 from backend.llm.excecoes import ErroChamadaLLM, ErroConfiguracaoLLM, ErroParsingLLM
 from backend.llm.prompt import SYSTEM_PROMPT, montar_prompt_usuario
-from backend.llm.schemas_llm import AnalisePratoLLM
+from backend.llm.prompt_comparativo import SYSTEM_PROMPT_COMPARATIVO, montar_prompt_comparativo
+from backend.llm.schemas_llm import AnalisePratoLLM, AnaliseComparativaLLM
 
 logger = logging.getLogger(__name__)
 
@@ -106,3 +107,56 @@ def analisar_prato(
             "A resposta da LLM não respeita o contrato esperado.",
             detalhe=str(e),
         ) from e
+
+
+def analisar_refeicao_comparativa(
+    imagem_entrega: bytes,
+    mime_entrega: str,
+    imagem_devolucao: bytes,
+    mime_devolucao: str,
+    peso_entrega: float,
+    peso_devolucao: float,
+    dieta_esperada: dict,
+    tipo_refeicao: str,
+    feedback_erro: str | None = None,
+) -> AnaliseComparativaLLM:
+    """
+    Envia as fotos da entrega e da devolução, os dois pesos e a dieta prescrita.
+    Mesmo tratamento de erros de analisar_prato.
+    """
+    cliente = _obter_cliente()
+    try:
+        resposta = cliente.models.generate_content(
+            model=GEMINI_MODELO,
+            contents=[
+                types.Part.from_text(text=montar_prompt_comparativo(
+                    peso_entrega, peso_devolucao, dieta_esperada, tipo_refeicao, feedback_erro)),
+                types.Part.from_text(text="FOTO 1 — SAÍDA DA COZINHA:"),
+                types.Part.from_bytes(data=imagem_entrega, mime_type=mime_entrega),
+                types.Part.from_text(text="FOTO 2 — RETORNO À COZINHA:"),
+                types.Part.from_bytes(data=imagem_devolucao, mime_type=mime_devolucao),
+            ],
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT_COMPARATIVO,
+                response_mime_type="application/json",
+                response_schema=AnaliseComparativaLLM,
+                temperature=0.1,
+            ),
+        )
+    except genai_errors.APIError as e:
+        logger.error("Erro da API Gemini (%s): %s", e.code, e.message)
+        raise ErroChamadaLLM("Falha na chamada à API do Gemini.",
+                             detalhe=f"[{e.code}] {e.message}", status_code=e.code) from e
+    except Exception as e:
+        logger.exception("Erro inesperado ao chamar o Gemini")
+        raise ErroChamadaLLM("Falha de comunicação com a API do Gemini.",
+                             detalhe=f"{type(e).__name__}: {e}") from e
+
+    texto = resposta.text
+    if not texto:
+        raise ErroParsingLLM("A LLM retornou uma resposta vazia.")
+    try:
+        return AnaliseComparativaLLM.model_validate_json(texto)
+    except ValidationError as e:
+        logger.error("Resposta comparativa fora do contrato: %s | texto=%s", e, texto[:500])
+        raise ErroParsingLLM("A resposta da LLM não respeita o contrato esperado.", detalhe=str(e)) from e
